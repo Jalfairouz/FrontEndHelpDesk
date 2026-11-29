@@ -13,7 +13,7 @@ const ROUTE_RULES: { pattern: RegExp; roles: Role[] }[] = [
   { pattern: /^\/admin(\/|$)/, roles: ["Admin"] },
   { pattern: /^\/tickets\/create$/, roles: ["Employee", "Admin"] },
   { pattern: /^\/tickets\/[^/]+\/assign$/, roles: ["Admin"] },
-  { pattern: /^\/tickets\/[^/]+\/solve$/, roles: ["Technician", "Admin"] },
+  { pattern: /^\/tickets\/[^/]+\/status$/, roles: ["Technician", "Admin"] },
   { pattern: /^\/tickets\/[^/]+\/edit$/, roles: ["Technician", "Admin"] },
 ];
 

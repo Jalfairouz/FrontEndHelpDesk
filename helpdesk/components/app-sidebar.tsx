@@ -12,6 +12,9 @@ import {
   Ticket,
   Users,
   type LucideIcon,
+  PlusCircle,
+  Timer,
+  User,
 } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -77,6 +80,7 @@ const NAV: Record<Role, NavGroup[]> = {
       label: "Administration",
       items: [
         { title: "Users", url: "/admin/users", icon: Users },
+        { title: "SLA Settings", url: "/admin/sla", icon: Timer },
         { title: "API logs", url: "/admin/logs", icon: ScrollText },
       ],
     },
@@ -95,7 +99,7 @@ export function AppSidebar() {
   const activeUrl = groups
     .flatMap((g) => g.items)
     .filter(
-      (item) => pathname === item.url || pathname.startsWith(item.url + "/")
+      (item) => pathname === item.url || pathname.startsWith(item.url + "/"),
     )
     .sort((a, b) => b.url.length - a.url.length)[0]?.url;
 
@@ -145,7 +149,7 @@ export function AppSidebar() {
                         className={cn(
                           "h-9 px-3 font-normal",
                           active &&
-                            "before:absolute before:left-0 before:top-2 before:bottom-2 before:w-0.5 before:rounded-full before:bg-sidebar-primary"
+                            "before:absolute before:left-0 before:top-2 before:bottom-2 before:w-0.5 before:rounded-full before:bg-sidebar-primary",
                         )}
                       >
                         <item.icon />

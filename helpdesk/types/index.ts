@@ -47,6 +47,9 @@ export interface TicketDetails {
   createdAt: string;
   updatedAt: string | null;
   closedAt: string | null;
+  dueAt: string | null;
+  escalatedAt: string | null;
+  isOverdue: boolean;
   comments: TicketComment[];
   ticketHistories: TicketHistory[];
 }
@@ -57,6 +60,7 @@ export interface TicketHistory {
   performedByUserId: string;
   performedByName?: string;
   actionType: string;
+  note?: string | null;
   createdAt: string;
 }
 
@@ -64,7 +68,7 @@ export interface TicketComment {
   id: string;
   ticketId: string;
   authorUserId: string;
-  authorName?: string; 
+  authorName?: string;
   content: string;
   createdAt: string;
 }
@@ -188,4 +192,9 @@ export interface LogsPage {
   page: number;
   size: number;
   items: ApiLog[];
+}
+export interface SlaSetting {
+  category: TicketCategory;
+  days: number;
+  updatedAt: string;
 }

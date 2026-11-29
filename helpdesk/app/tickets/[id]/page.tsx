@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowUp, CheckCircle2, Pencil, Trash2 } from "lucide-react";
-
+import { SlaBadge } from "@/components/sla-badge";
 import { addCommentToTicket, deleteTicket, getTicketById } from "@/lib/api";
 import { useRequireRole } from "@/hooks/use-require-role";
 import {
@@ -42,17 +42,20 @@ function ActivityEvent({ event }: { event: TicketHistory }) {
   const bySystem = performer === SYSTEM_NAME;
 
   return (
-    <p className="text-sm text-muted-foreground">
-      <span className="text-foreground">{humanize(event.actionType)}</span>
-      {!bySystem && (
-        <>
-          {" "}
-          by <span title={event.performedByUserId}>{performer}</span>
-        </>
-      )}
-      <span className="mx-1.5">-</span>
-      <span className="tabular-nums">{formatDateShort(event.createdAt)}</span>
-    </p>
+    <div className="text-sm text-muted-foreground">
+      <p>
+        <span className="text-foreground">{humanize(event.actionType)}</span>
+        {!bySystem && (
+          <>
+            {" "}
+            by <span title={event.performedByUserId}>{performer}</span>
+          </>
+        )}
+        <span className="mx-1.5">-</span>
+        <span className="tabular-nums">{formatDateShort(event.createdAt)}</span>
+      </p>
+      {event.note && <p className="mt-0.5 text-xs">{event.note}</p>}
+    </div>
   );
 }
 
@@ -257,10 +260,11 @@ export default function TicketDetailsPage() {
 
             {canSolve && (
               <Button
-                onClick={() => router.push(`/tickets/${ticket.id}/solve`)}
+                className="w-32"
+                size="sm"
+                onClick={() => router.push(`/tickets/${ticket.id}/status`)}
               >
-                <CheckCircle2 className="h-4 w-4" />
-                Solve
+                Change status
               </Button>
             )}
 
@@ -385,6 +389,9 @@ export default function TicketDetailsPage() {
           <dl>
             <DetailRow label="Type">{typeLabel}</DetailRow>
             <DetailRow label="Category">{ticket.category}</DetailRow>
+            <DetailRow label="Due">
+              <SlaBadge dueAt={ticket.dueAt} status={ticket.status} />
+            </DetailRow>
             <DetailRow label="Created by">
               <span title={ticket.createdByUserId}>
                 {displayName(ticket.createdByName, ticket.createdByUserId)}

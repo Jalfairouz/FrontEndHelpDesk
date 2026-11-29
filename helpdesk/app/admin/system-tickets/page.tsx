@@ -19,6 +19,32 @@ const STATUS_TABS: { value: StatusFilter; label: string }[] = [
   { value: "Closed", label: "Closed" },
 ];
 
+function ToggleButton({
+  pressed,
+  onToggle,
+  children,
+}: {
+  pressed: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onToggle}
+      className={cn(
+        "rounded-md border px-3 py-1.5 text-sm transition-colors",
+        pressed
+          ? "border-primary bg-primary/10 text-foreground"
+          : "border-input text-muted-foreground hover:bg-muted hover:text-foreground",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
 export default function AdminTicketsPage() {
   const { ready } = useRequireRole(["Admin"]);
 
@@ -28,6 +54,7 @@ export default function AdminTicketsPage() {
 
   const [status, setStatus] = useState<StatusFilter>("");
   const [unassigned, setUnassigned] = useState(false);
+  const [overdue, setOverdue] = useState(false);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -43,12 +70,15 @@ export default function AdminTicketsPage() {
         const data = await getSystemTickets({
           status: status || undefined,
           unassigned: unassigned ? true : undefined,
+          overdue: overdue ? true : undefined,
         });
 
         if (!cancelled) setTickets(data);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load tickets");
+          setError(
+            err instanceof Error ? err.message : "Failed to load tickets",
+          );
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -60,7 +90,7 @@ export default function AdminTicketsPage() {
     return () => {
       cancelled = true;
     };
-  }, [ready, status, unassigned]);
+  }, [ready, status, unassigned, overdue]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -69,7 +99,7 @@ export default function AdminTicketsPage() {
     return tickets.filter(
       (t) =>
         t.title.toLowerCase().includes(q) ||
-        t.category.toLowerCase().includes(q)
+        t.category.toLowerCase().includes(q),
     );
   }, [tickets, query]);
 
@@ -97,19 +127,19 @@ export default function AdminTicketsPage() {
             tabs={STATUS_TABS}
           />
 
-          <button
-            type="button"
-            aria-pressed={unassigned}
-            onClick={() => setUnassigned((v) => !v)}
-            className={cn(
-              "rounded-md border px-3 py-1.5 text-sm transition-colors",
-              unassigned
-                ? "border-primary bg-primary/10 text-foreground"
-                : "border-input text-muted-foreground hover:bg-muted hover:text-foreground"
-            )}
+          <ToggleButton
+            pressed={unassigned}
+            onToggle={() => setUnassigned((v) => !v)}
           >
             Unassigned only
-          </button>
+          </ToggleButton>
+
+          <ToggleButton
+            pressed={overdue}
+            onToggle={() => setOverdue((v) => !v)}
+          >
+            Overdue only
+          </ToggleButton>
         </div>
 
         <div className="relative w-full sm:w-64">

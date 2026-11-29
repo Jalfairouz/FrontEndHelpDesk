@@ -120,9 +120,7 @@ export default function UpdateUserPage() {
   }
 
   const roleOptions = [
-    ...(original.role === "Admin"
-      ? [{ value: "Admin", label: "Admin" }]
-      : []),
+    ...(original.role === "Admin" ? [{ value: "Admin", label: "Admin" }] : []),
     { value: "Technician", label: "Technician" },
     { value: "Employee", label: "Employee" },
   ];
@@ -171,7 +169,6 @@ export default function UpdateUserPage() {
             options={roleOptions}
           />
         </Field>
-
         <Field
           label="Status"
           hint="Inactive users can't sign in and can't be assigned tickets."
@@ -186,6 +183,16 @@ export default function UpdateUserPage() {
             ]}
           />
         </Field>
+
+        {original.role === "Technician" &&
+          original.isActive &&
+          status === "inactive" && (
+            <p className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+              Saving will unassign all of this technician&apos;s open tickets.
+              Tickets in progress go back to Open until an admin assigns them
+              again.
+            </p>
+          )}
 
         <FormError message={error} />
 

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { createTicket } from "@/lib/api";
+import { createTicket, getSlaEstimates } from "@/lib/api";
 import { useRequireRole } from "@/hooks/use-require-role";
 import { FormPage } from "@/components/form-page";
 import { TicketForm, type TicketFormValues } from "@/components/ticket-form";
@@ -14,6 +14,28 @@ export default function CreateTicketPage() {
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [slaDays, setSlaDays] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (!ready) return;
+
+    let cancelled = false;
+
+    getSlaEstimates()
+      .then((items) => {
+        if (cancelled) return;
+        setSlaDays(
+          Object.fromEntries(items.map((item) => [item.category, item.days])),
+        );
+      })
+      .catch(() => {
+        // The estimate is optional; the form works without it.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [ready]);
 
   async function handleSubmit(values: TicketFormValues) {
     setSaving(true);
@@ -42,6 +64,7 @@ export default function CreateTicketPage() {
         savingLabel="Creating..."
         saving={saving}
         error={error}
+        slaDays={slaDays}
         onSubmit={handleSubmit}
       />
     </FormPage>

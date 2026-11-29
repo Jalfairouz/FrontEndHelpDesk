@@ -13,9 +13,10 @@ import type {
   TicketStatus,
   UpdateTicketInput,
   UpdateUserInput,
-    LogsPage, 
+  LogsPage,
   UserDetails,
   NotificationItem,
+  SlaSetting,
 } from "@/types";
 import { clearToken, getToken } from "./auth";
 
@@ -33,7 +34,7 @@ export class ApiError extends Error {
 
 async function readErrorMessage(
   res: Response,
-  fallback: string
+  fallback: string,
 ): Promise<string> {
   try {
     const body = await res.json();
@@ -51,8 +52,7 @@ async function readErrorMessage(
 
     if (body?.error) return String(body.error);
     if (body?.title) return String(body.title);
-  } catch {
-  }
+  } catch {}
 
   return fallback;
 }
@@ -63,7 +63,7 @@ type RequestOptions = RequestInit & {
 
 export async function request<T>(
   path: string,
-  { auth = true, ...options }: RequestOptions = {}
+  { auth = true, ...options }: RequestOptions = {},
 ): Promise<T> {
   const token = auth ? getToken() : null;
 
@@ -93,7 +93,7 @@ export async function request<T>(
   if (!res.ok) {
     throw new ApiError(
       await readErrorMessage(res, `Request failed (${res.status})`),
-      res.status
+      res.status,
     );
   }
 
@@ -104,10 +104,9 @@ export async function request<T>(
   return res.json() as Promise<T>;
 }
 
-
 export async function loginUser(
   email: string,
-  password: string
+  password: string,
 ): Promise<LoginResponse> {
   const data = await request<LoginResponse>("/api/auth/login", {
     method: "POST",
@@ -126,7 +125,7 @@ export async function registerUser(
   email: string,
   password: string,
   firstName: string,
-  lastName: string
+  lastName: string,
 ): Promise<RegisterResponse> {
   return request<RegisterResponse>("/api/auth/register", {
     method: "POST",
@@ -134,9 +133,6 @@ export async function registerUser(
     body: JSON.stringify({ email, password, firstName, lastName }),
   });
 }
-
-
-
 
 export async function getTickets(): Promise<Ticket[]> {
   return request<Ticket[]>("/api/tickets");
@@ -149,12 +145,16 @@ export async function getAssignedTickets(): Promise<Ticket[]> {
 export async function getSystemTickets(params?: {
   status?: TicketStatus;
   unassigned?: boolean;
+  overdue?: boolean;
 }): Promise<Ticket[]> {
   const searchParams = new URLSearchParams();
 
   if (params?.status) searchParams.set("status", params.status);
   if (params?.unassigned !== undefined) {
     searchParams.set("unassigned", String(params.unassigned));
+  }
+  if (params?.overdue !== undefined) {
+    searchParams.set("overdue", String(params.overdue));
   }
 
   const query = searchParams.toString();
@@ -175,7 +175,7 @@ export async function getTicketById(ticketId: string): Promise<TicketDetails> {
 
 export async function updateTicket(
   ticketId: string,
-  data: UpdateTicketInput
+  data: UpdateTicketInput,
 ): Promise<TicketDetails> {
   return request<TicketDetails>(`/api/tickets/${ticketId}`, {
     method: "PUT",
@@ -185,21 +185,27 @@ export async function updateTicket(
 
 export async function updateTicketStatus(
   ticketId: string,
-  status: TicketStatus
+  status: TicketStatus,
 ): Promise<TicketDetails> {
   return request<TicketDetails>(`/api/tickets/${ticketId}/status`, {
     method: "PATCH",
     body: JSON.stringify({ status }),
   });
 }
-
+export async function getAllowedTransitions(
+  ticketId: string,
+): Promise<TicketStatus[]> {
+  return request<TicketStatus[]>(
+    `/api/tickets/${ticketId}/allowed-transitions`,
+  );
+}
 export async function deleteTicket(ticketId: string): Promise<void> {
   return request<void>(`/api/tickets/${ticketId}`, { method: "DELETE" });
 }
 
 export async function assignTicketToTechnician(
   ticketId: string,
-  technicianId: string
+  technicianId: string,
 ): Promise<TicketDetails> {
   return request<TicketDetails>(`/api/tickets/${ticketId}/assign`, {
     method: "PATCH",
@@ -208,23 +214,20 @@ export async function assignTicketToTechnician(
 }
 
 export async function getCommentsByTicketId(
-  ticketId: string
+  ticketId: string,
 ): Promise<TicketComment[]> {
   return request<TicketComment[]>(`/api/tickets/${ticketId}/comments`);
 }
 
 export async function addCommentToTicket(
   ticketId: string,
-  content: string
+  content: string,
 ): Promise<TicketComment> {
   return request<TicketComment>(`/api/tickets/${ticketId}/comments`, {
     method: "POST",
     body: JSON.stringify({ content }),
   });
 }
-
-
-
 
 export async function getMe(): Promise<MeResponse> {
   return request<MeResponse>("/api/users/me");
@@ -247,7 +250,7 @@ export async function createUser(data: CreateUserInput): Promise<UserDetails> {
 
 export async function updateUser(
   userId: string,
-  data: UpdateUserInput
+  data: UpdateUserInput,
 ): Promise<UserDetails> {
   return request<UserDetails>(`/api/users/${userId}`, {
     method: "PUT",
@@ -257,7 +260,7 @@ export async function updateUser(
 
 export async function changeUserRole(
   userId: string,
-  data: ChangeUserRoleInput
+  data: ChangeUserRoleInput,
 ): Promise<UserDetails> {
   return request<UserDetails>(`/api/users/${userId}/role`, {
     method: "PATCH",
@@ -267,7 +270,7 @@ export async function changeUserRole(
 
 export async function changeUserStatus(
   userId: string,
-  data: ChangeUserStatusInput
+  data: ChangeUserStatusInput,
 ): Promise<UserDetails> {
   return request<UserDetails>(`/api/users/${userId}/active-status`, {
     method: "PATCH",
@@ -283,9 +286,8 @@ export async function getTechnicians(): Promise<Technician[]> {
   return request<Technician[]>("/api/users/Technicians");
 }
 
-
 export async function getNotifications(
-  params: { take?: number; skip?: number } = {}
+  params: { take?: number; skip?: number } = {},
 ): Promise<NotificationItem[]> {
   const search = new URLSearchParams({
     take: String(params.take ?? 20),
@@ -297,7 +299,7 @@ export async function getNotifications(
 
 export async function getUnreadCount(): Promise<number> {
   const data = await request<{ unreadCount: number }>(
-    "/api/notifications/unread-count"
+    "/api/notifications/unread-count",
   );
   return data.unreadCount;
 }
@@ -311,4 +313,20 @@ export async function markAllNotificationsRead(): Promise<void> {
 }
 export async function getLogs(page = 1, size = 50): Promise<LogsPage> {
   return request<LogsPage>(`/api/logs?page=${page}&size=${size}`);
+}
+export async function getSlaSettings(): Promise<SlaSetting[]> {
+  return request<SlaSetting[]>("/api/tickets/sla-settings");
+}
+
+export async function updateSlaSetting(
+  category: TicketCategory,
+  days: number,
+): Promise<SlaSetting> {
+  return request<SlaSetting>(`/api/tickets/sla-settings/${category}`, {
+    method: "PUT",
+    body: JSON.stringify({ days }),
+  });
+}
+export async function getSlaEstimates(): Promise<SlaSetting[]> {
+  return request<SlaSetting[]>("/api/tickets/sla-estimates");
 }

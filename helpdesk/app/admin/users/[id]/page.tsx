@@ -66,7 +66,9 @@ export default function UserDetailsPage() {
       await deleteUser(userId);
       router.push("/admin/users");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete user");
+      setError(
+        err instanceof Error ? err.message : "Failed to deactivate user",
+      );
       setLoading(false);
     }
   };
@@ -103,7 +105,7 @@ export default function UserDetailsPage() {
           <span
             className={cn(
               "h-2.5 w-2.5 rounded-full",
-              user.isActive ? "bg-chart-2" : "bg-muted-foreground/60"
+              user.isActive ? "bg-chart-2" : "bg-muted-foreground/60",
             )}
           />
           {user.isActive ? "Active" : "Inactive"}
@@ -111,6 +113,8 @@ export default function UserDetailsPage() {
       ),
     },
   ];
+
+  const isTechnician = user.role === "Technician";
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-8 p-4 md:p-8">
@@ -148,10 +152,12 @@ export default function UserDetailsPage() {
               <Pencil className="h-4 w-4" />
               Edit
             </Button>
-            <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
-              <Trash2 className="h-4 w-4" />
-              Delete
-            </Button>
+            {user.isActive && (
+              <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
+                <Trash2 className="h-4 w-4" />
+                Deactivate
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -171,10 +177,11 @@ export default function UserDetailsPage() {
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this user?</AlertDialogTitle>
+            <AlertDialogTitle>Deactivate this user?</AlertDialogTitle>
             <AlertDialogDescription>
-              This can't be undone. {user.firstName} {user.lastName} will be
-              permanently deleted.
+              {user.firstName} {user.lastName} won&apos;t be able to sign in.
+              {isTechnician &&
+                " All of their open tickets will be unassigned and sent back to the admins to reassign."}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -184,7 +191,7 @@ export default function UserDetailsPage() {
               onClick={handleDelete}
               className="bg-destructive text-white hover:bg-destructive/90"
             >
-              Delete
+              Deactivate
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

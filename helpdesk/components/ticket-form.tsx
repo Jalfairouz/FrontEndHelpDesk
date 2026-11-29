@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { calculateDueDate } from "@/lib/sla";
 import type { TicketCategory, TicketPriority, TicketType } from "@/types";
 
 export interface TicketFormValues {
@@ -50,6 +51,8 @@ interface Props {
   savingLabel: string;
   saving: boolean;
   error: string;
+  // Working days per category. When given, the form shows the expected resolution date.
+  slaDays?: Record<string, number>;
   onSubmit: (values: TicketFormValues) => void;
 }
 
@@ -59,15 +62,29 @@ export function TicketForm({
   savingLabel,
   saving,
   error,
+  slaDays,
   onSubmit,
 }: Props) {
   const router = useRouter();
   const [values, setValues] = useState<TicketFormValues>(initial);
+  const [openedAt] = useState(() => new Date());
 
   const set = <K extends keyof TicketFormValues>(
     key: K,
-    value: TicketFormValues[K]
+    value: TicketFormValues[K],
   ) => setValues((prev) => ({ ...prev, [key]: value }));
+
+  const days = slaDays?.[values.category];
+  const expectedHint =
+    days === undefined
+      ? undefined
+      : `Expected resolution: within ${days} working ${
+          days === 1 ? "day" : "days"
+        }, by ${calculateDueDate(openedAt, days).toLocaleDateString("en-US", {
+          weekday: "long",
+          month: "short",
+          day: "numeric",
+        })}.`;
 
   return (
     <form
@@ -121,7 +138,7 @@ export function TicketForm({
           />
         </Field>
 
-        <Field label="Category">
+        <Field label="Category" hint={expectedHint}>
           <Select
             value={values.category}
             onValueChange={(v) => v && set("category", v as TicketCategory)}
