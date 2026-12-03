@@ -6,6 +6,7 @@ import { BellOff, CheckCheck } from "lucide-react";
 
 import { useNotifications } from "@/components/notifications-provider";
 import { FilterTabs } from "@/components/filter-tabs";
+import { NotificationIcon } from "@/components/notification-icon";
 import { Button } from "@/components/ui/button";
 import { useRequireRole } from "@/hooks/use-require-role";
 import { cn } from "@/lib/utils";
@@ -83,9 +84,7 @@ export default function NotificationsPage() {
       <div>
         <h1 className="text-2xl font-medium tracking-tight">Notifications</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {unreadCount > 0
-            ? `${unreadCount} unread`
-            : "You're all caught up."}
+          {unreadCount > 0 ? `${unreadCount} unread` : "You're all caught up."}
         </p>
       </div>
 
@@ -139,22 +138,21 @@ export default function NotificationsPage() {
                         router.push(`/tickets/${n.ticketId}`);
                       }}
                       className={cn(
-                        "grid w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60",
-                        !n.isRead && "bg-primary/5"
+                        "grid w-full grid-cols-[0.5rem_2rem_minmax(0,1fr)_auto] items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60",
+                        !n.isRead && "bg-primary/5",
                       )}
                     >
-                      <span className="flex h-5 items-center">
+                      <span className="flex h-8 items-center">
                         {!n.isRead && (
                           <span className="h-2 w-2 rounded-full bg-primary" />
                         )}
                       </span>
 
+                      <NotificationIcon type={n.type} />
+
                       <div className="min-w-0">
                         <p
-                          className={cn(
-                            "text-sm",
-                            !n.isRead && "font-medium"
-                          )}
+                          className={cn("text-sm", !n.isRead && "font-medium")}
                         >
                           {n.title}
                         </p>

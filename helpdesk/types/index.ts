@@ -167,6 +167,7 @@ export interface NotificationItem {
   createdAt: string;
   isRead: boolean;
   readAt: string | null;
+  type: string;
 }
 export interface ApiLog {
   correlationId: string;

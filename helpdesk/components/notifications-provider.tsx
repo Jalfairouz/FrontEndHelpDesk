@@ -39,9 +39,15 @@ interface NotificationsContextValue {
   markAllRead: () => Promise<void>;
 }
 
-const NotificationsContext = createContext<NotificationsContextValue | null>(null);
+const NotificationsContext = createContext<NotificationsContextValue | null>(
+  null,
+);
 
-export function NotificationsProvider({ children }: { children: React.ReactNode }) {
+export function NotificationsProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const router = useRouter();
   const enabled = useSession() !== null;
 
@@ -61,8 +67,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       setItems(list);
       setUnreadCount(count);
       setHasMore(list.length === PAGE_SIZE);
-    } catch {
-    }
+    } catch {}
   }, []);
 
   useEffect(() => {
@@ -81,10 +86,13 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       .build();
 
     connection.on("ReceiveNotification", (n: NotificationItem) => {
-      setItems((prev) => (prev.some((x) => x.id === n.id) ? prev : [n, ...prev]));
+      setItems((prev) =>
+        prev.some((x) => x.id === n.id) ? prev : [n, ...prev],
+      );
       setUnreadCount((c) => c + 1);
 
       toast(n.title, {
+        icon: <NotificationIcon type={n.type} />,
         description: n.message,
         action: {
           label: "View",
@@ -121,7 +129,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
         }
       }
     }
-const timer = setTimeout(() => {
+    const timer = setTimeout(() => {
       refresh();
       start();
     }, 0);
@@ -139,7 +147,10 @@ const timer = setTimeout(() => {
     setLoadingMore(true);
 
     try {
-      const next = await getNotifications({ take: PAGE_SIZE, skip: items.length });
+      const next = await getNotifications({
+        take: PAGE_SIZE,
+        skip: items.length,
+      });
 
       setItems((prev) => {
         const known = new Set(prev.map((n) => n.id));
@@ -157,7 +168,9 @@ const timer = setTimeout(() => {
       const target = items.find((n) => n.id === id);
       if (!target || target.isRead) return;
 
-      setItems((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+      setItems((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
+      );
       setUnreadCount((c) => Math.max(0, c - 1));
 
       try {
@@ -166,7 +179,7 @@ const timer = setTimeout(() => {
         refresh();
       }
     },
-    [items, refresh]
+    [items, refresh],
   );
 
   const markAllRead = useCallback(async () => {
@@ -202,7 +215,9 @@ export function useNotifications(): NotificationsContextValue {
   const context = useContext(NotificationsContext);
 
   if (!context) {
-    throw new Error("useNotifications must be used inside NotificationsProvider");
+    throw new Error(
+      "useNotifications must be used inside NotificationsProvider",
+    );
   }
 
   return context;

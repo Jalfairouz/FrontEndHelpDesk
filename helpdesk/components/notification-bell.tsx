@@ -2,7 +2,7 @@
 
 import { Bell } from "lucide-react";
 import { useRouter } from "next/navigation";
-
+import { NotificationIcon } from "@/components/notification-icon";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -43,7 +43,7 @@ export function NotificationBell() {
         <span
           className={cn(
             "absolute bottom-1 right-1 h-2 w-2 rounded-full ring-2 ring-background",
-            connected ? "bg-chart-2" : "bg-muted-foreground/50"
+            connected ? "bg-chart-2" : "bg-muted-foreground/50",
           )}
           title={connected ? "Live" : "Reconnecting..."}
         />
@@ -70,12 +70,13 @@ export function NotificationBell() {
           items.slice(0, BELL_ITEMS).map((n) => (
             <DropdownMenuItem
               key={n.id}
-              className="flex cursor-pointer items-start gap-3 py-2.5"
+              className="flex cursor-pointer items-start gap-3 py-2"
               onClick={() => {
                 markRead(n.id);
                 router.push(`/tickets/${n.ticketId}`);
               }}
             >
+              <NotificationIcon type={n.type} />
               <span className="mt-1.5 flex h-2 w-2 shrink-0">
                 {!n.isRead && (
                   <span className="h-2 w-2 rounded-full bg-primary" />
