@@ -8,6 +8,7 @@ import type {
   RegisterResponse,
   Technician,
   Ticket,
+  TicketCategory,
   TicketComment,
   TicketDetails,
   TicketStatus,
@@ -30,6 +31,14 @@ export class ApiError extends Error {
     this.name = "ApiError";
     this.status = status;
   }
+}
+
+export interface Paged<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
 }
 
 async function readErrorMessage(
@@ -142,11 +151,14 @@ export async function getAssignedTickets(): Promise<Ticket[]> {
   return request<Ticket[]>("/api/tickets/assigned");
 }
 
-export async function getSystemTickets(params?: {
+export async function getSystemTicketsPage(params?: {
   status?: TicketStatus;
   unassigned?: boolean;
   overdue?: boolean;
-}): Promise<Ticket[]> {
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<Paged<Ticket>> {
   const searchParams = new URLSearchParams();
 
   if (params?.status) searchParams.set("status", params.status);
@@ -156,10 +168,25 @@ export async function getSystemTickets(params?: {
   if (params?.overdue !== undefined) {
     searchParams.set("overdue", String(params.overdue));
   }
+  if (params?.search) searchParams.set("search", params.search);
+  if (params?.page) searchParams.set("page", String(params.page));
+  if (params?.pageSize) searchParams.set("pageSize", String(params.pageSize));
 
   const query = searchParams.toString();
 
-  return request<Ticket[]>(`/api/tickets/system${query ? `?${query}` : ""}`);
+  return request<Paged<Ticket>>(
+    `/api/tickets/system${query ? `?${query}` : ""}`,
+  );
+}
+
+// Kept so older callers keep working: first 100 tickets.
+export async function getSystemTickets(params?: {
+  status?: TicketStatus;
+  unassigned?: boolean;
+  overdue?: boolean;
+}): Promise<Ticket[]> {
+  const result = await getSystemTicketsPage({ ...params, pageSize: 100 });
+  return result.items;
 }
 
 export async function createTicket(data: CreateTicketInput): Promise<Ticket> {
@@ -192,6 +219,7 @@ export async function updateTicketStatus(
     body: JSON.stringify({ status }),
   });
 }
+
 export async function getAllowedTransitions(
   ticketId: string,
 ): Promise<TicketStatus[]> {
@@ -199,6 +227,7 @@ export async function getAllowedTransitions(
     `/api/tickets/${ticketId}/allowed-transitions`,
   );
 }
+
 export async function deleteTicket(ticketId: string): Promise<void> {
   return request<void>(`/api/tickets/${ticketId}`, { method: "DELETE" });
 }
@@ -233,8 +262,31 @@ export async function getMe(): Promise<MeResponse> {
   return request<MeResponse>("/api/users/me");
 }
 
+export async function getUsersPage(params?: {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  role?: string;
+  isActive?: boolean;
+}): Promise<Paged<UserDetails>> {
+  const searchParams = new URLSearchParams();
+
+  if (params?.page) searchParams.set("page", String(params.page));
+  if (params?.pageSize) searchParams.set("pageSize", String(params.pageSize));
+  if (params?.search) searchParams.set("search", params.search);
+  if (params?.role) searchParams.set("role", params.role);
+  if (params?.isActive !== undefined) {
+    searchParams.set("isActive", String(params.isActive));
+  }
+
+  const query = searchParams.toString();
+
+  return request<Paged<UserDetails>>(`/api/users${query ? `?${query}` : ""}`);
+}
+
 export async function getUsers(): Promise<UserDetails[]> {
-  return request<UserDetails[]>("/api/users");
+  const result = await getUsersPage({ pageSize: 100 });
+  return result.items;
 }
 
 export async function getUserById(userId: string): Promise<UserDetails> {
@@ -311,9 +363,11 @@ export async function markNotificationRead(id: string): Promise<void> {
 export async function markAllNotificationsRead(): Promise<void> {
   await request("/api/notifications/read-all", { method: "PATCH" });
 }
+
 export async function getLogs(page = 1, size = 50): Promise<LogsPage> {
   return request<LogsPage>(`/api/logs?page=${page}&size=${size}`);
 }
+
 export async function getSlaSettings(): Promise<SlaSetting[]> {
   return request<SlaSetting[]>("/api/tickets/sla-settings");
 }
@@ -327,6 +381,7 @@ export async function updateSlaSetting(
     body: JSON.stringify({ days }),
   });
 }
+
 export async function getSlaEstimates(): Promise<SlaSetting[]> {
   return request<SlaSetting[]>("/api/tickets/sla-estimates");
 }

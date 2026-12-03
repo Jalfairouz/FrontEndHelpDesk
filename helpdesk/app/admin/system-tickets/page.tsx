@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 
-import { getSystemTickets } from "@/lib/api";
+import { getSystemTicketsPage } from "@/lib/api";
 import { useRequireRole } from "@/hooks/use-require-role";
 import { FilterTabs } from "@/components/filter-tabs";
 import { TicketPanel } from "@/components/ticket-panel";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { StatusFilter, Ticket } from "@/types";
+
+const PAGE_SIZE = 25;
+const SEARCH_DEBOUNCE_MS = 350;
 
 const STATUS_TABS: { value: StatusFilter; label: string }[] = [
   { value: "", label: "All" },
@@ -49,13 +53,26 @@ export default function AdminTicketsPage() {
   const { ready } = useRequireRole(["Admin"]);
 
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [page, setPage] = useState(1);
   const [status, setStatus] = useState<StatusFilter>("");
   const [unassigned, setUnassigned] = useState(false);
   const [overdue, setOverdue] = useState(false);
-  const [query, setQuery] = useState("");
+
+  // What the user types vs. what is actually sent to the server.
+  const [queryInput, setQueryInput] = useState("");
+  const [search, setSearch] = useState("");
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!ready) return;
@@ -67,13 +84,20 @@ export default function AdminTicketsPage() {
       setError("");
 
       try {
-        const data = await getSystemTickets({
+        const result = await getSystemTicketsPage({
           status: status || undefined,
           unassigned: unassigned ? true : undefined,
           overdue: overdue ? true : undefined,
+          search: search || undefined,
+          page,
+          pageSize: PAGE_SIZE,
         });
 
-        if (!cancelled) setTickets(data);
+        if (cancelled) return;
+
+        setTickets(result.items);
+        setTotalCount(result.totalCount);
+        setTotalPages(Math.max(result.totalPages, 1));
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -90,22 +114,40 @@ export default function AdminTicketsPage() {
     return () => {
       cancelled = true;
     };
-  }, [ready, status, unassigned, overdue]);
+  }, [ready, status, unassigned, overdue, search, page]);
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return tickets;
+  function handleSearchChange(value: string) {
+    setQueryInput(value);
 
-    return tickets.filter(
-      (t) =>
-        t.title.toLowerCase().includes(q) ||
-        t.category.toLowerCase().includes(q),
-    );
-  }, [tickets, query]);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+
+    debounceRef.current = setTimeout(() => {
+      setSearch(value.trim());
+      setPage(1);
+    }, SEARCH_DEBOUNCE_MS);
+  }
+
+  function handleStatusChange(value: StatusFilter) {
+    setStatus(value);
+    setPage(1);
+  }
+
+  function handleUnassignedToggle() {
+    setUnassigned((v) => !v);
+    setPage(1);
+  }
+
+  function handleOverdueToggle() {
+    setOverdue((v) => !v);
+    setPage(1);
+  }
 
   if (!ready) {
     return <div className="p-6 text-muted-foreground">Loading...</div>;
   }
+
+  const from = totalCount === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const to = Math.min(page * PAGE_SIZE, totalCount);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-8">
@@ -114,7 +156,7 @@ export default function AdminTicketsPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           {loading
             ? "Loading tickets..."
-            : `${visible.length} ticket${visible.length === 1 ? "" : "s"}`}
+            : `${totalCount} ticket${totalCount === 1 ? "" : "s"}`}
         </p>
       </div>
 
@@ -123,21 +165,15 @@ export default function AdminTicketsPage() {
           <FilterTabs
             label="Status"
             value={status}
-            onChange={setStatus}
+            onChange={handleStatusChange}
             tabs={STATUS_TABS}
           />
 
-          <ToggleButton
-            pressed={unassigned}
-            onToggle={() => setUnassigned((v) => !v)}
-          >
+          <ToggleButton pressed={unassigned} onToggle={handleUnassignedToggle}>
             Unassigned only
           </ToggleButton>
 
-          <ToggleButton
-            pressed={overdue}
-            onToggle={() => setOverdue((v) => !v)}
-          >
+          <ToggleButton pressed={overdue} onToggle={handleOverdueToggle}>
             Overdue only
           </ToggleButton>
         </div>
@@ -147,8 +183,8 @@ export default function AdminTicketsPage() {
           <Input
             className="pl-8"
             placeholder="Search title or category"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            value={queryInput}
+            onChange={(e) => handleSearchChange(e.target.value)}
           />
         </div>
       </div>
@@ -161,7 +197,7 @@ export default function AdminTicketsPage() {
 
       {loading ? (
         <Skeleton className="h-80 w-full rounded-lg" />
-      ) : visible.length === 0 ? (
+      ) : tickets.length === 0 ? (
         <div className="rounded-lg border border-dashed py-14 text-center text-sm text-muted-foreground">
           No tickets match these filters.
         </div>
@@ -169,9 +205,45 @@ export default function AdminTicketsPage() {
         <TicketPanel
           variant="light"
           title="Tickets"
-          tickets={visible}
+          tickets={tickets}
           canAssign
         />
+      )}
+
+      {totalCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+          <span>
+            {from}–{to} of {totalCount}
+          </span>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={page <= 1 || loading}
+              onClick={() => setPage((p) => Math.max(p - 1, 1))}
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Previous
+            </Button>
+
+            <span>
+              Page {page} of {totalPages}
+            </span>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={page >= totalPages || loading}
+              onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
+            >
+              Next
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
       )}
     </div>
   );
